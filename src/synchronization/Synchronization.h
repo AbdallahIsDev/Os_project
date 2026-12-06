@@ -21,8 +21,9 @@ public:
     Synchronization& operator=(const Synchronization&) = delete;
 
     // Open/create the six named semaphores and bind to Person 1's shared
-    // state. Returns false on null state or any CreateSemaphore failure.
-    // Safe to call twice.
+    // state. The creator must already have set magic/version (startup
+    // handshake done). Returns false on null/not-ready state, a different
+    // state on re-init, or any CreateSemaphore failure.
     bool init(SharedChatState* state);
     void cleanup(); // CloseHandle on every semaphore; safe to call twice.
 
@@ -31,6 +32,8 @@ public:
     // receive: wait(full)  -> wait(mutex) -> copy+head/count -> release(mutex) -> signal(empty)
     bool send(const ChatMessage& msg, Endpoint from);              // A->aToB, B->bToA
     bool receive(ChatMessage& out, Endpoint to);                   // blocking
+    // Total wait (full + mutex) is bounded by ms; on timeout the full
+    // token is restored and `out` is untouched.
     bool receiveTimeout(ChatMessage& out, Endpoint to, unsigned long ms);
 
 private:

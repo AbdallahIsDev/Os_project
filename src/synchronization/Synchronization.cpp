@@ -19,8 +19,10 @@ bool signalOne(HANDLE h) {
 Synchronization::~Synchronization() { cleanup(); }
 
 bool Synchronization::init(SharedChatState* state) {
+    if (ready_) return state_ == state; // re-init only for the same state
     if (!state) return false;
-    if (ready_) return true;
+    // Creator must have finished Person 1's startup handshake first.
+    if (state->magic != SHARED_MAGIC || state->version != SHARED_VERSION) return false;
 
     // exact names/initial/max from the spec table; if a semaphore already
     // exists (other process created it) the OS ignores initial/max.
@@ -45,10 +47,13 @@ bool Synchronization::send(const ChatMessage& msg, Endpoint from) {
     if (!waitOne(sem.empty, INFINITE)) return false;      // block while full
     if (!waitOne(sem.mutex, INFINITE)) { signalOne(sem.empty); return false; }
     // --- critical section: copy + index update only ---
-    if (q.count < 0 || q.count >= QUEUE_CAPACITY) {       // stale-count guard
+    if (q.count < 0 || q.count >= QUEUE_CAPACITY
+        || q.tail < 0 || q.tail >= QUEUE_CAPACITY) {      // stale-state guard
         signalOne(sem.mutex); signalOne(sem.empty); return false;
     }
     q.slots[q.tail] = msg;
+    q.slots[q.tail].sender[sizeof(q.slots[q.tail].sender) - 1] = '\0';
+    q.slots[q.tail].text[sizeof(q.slots[q.tail].text) - 1] = '\0';
     q.tail = (q.tail + 1) % QUEUE_CAPACITY;
     q.count++;
     // --- end critical section ---
@@ -61,10 +66,18 @@ bool Synchronization::receiveTimeout(ChatMessage& out, Endpoint to, unsigned lon
     DirectionSemaphores& sem = (to == Endpoint::B) ? a2b_ : b2a_;
     MessageQueue& q = (to == Endpoint::B) ? state_->aToB : state_->bToA;
 
+    const ULONGLONG start = GetTickCount64();
     if (!waitOne(sem.full, ms)) return false;             // timeout: out untouched
-    if (!waitOne(sem.mutex, INFINITE)) { signalOne(sem.full); return false; }
+    DWORD mutexWait = INFINITE;                           // bound total wait by deadline
+    if (ms != INFINITE) {
+        ULONGLONG elapsed = GetTickCount64() - start;
+        if (elapsed > ms) { signalOne(sem.full); return false; }
+        mutexWait = elapsed >= ms ? 0 : (DWORD)(ms - elapsed);
+    }
+    if (!waitOne(sem.mutex, mutexWait)) { signalOne(sem.full); return false; }
     // --- critical section: copy out + index update only ---
-    if (q.count <= 0 || q.count > QUEUE_CAPACITY) {       // stale-count guard
+    if (q.count <= 0 || q.count > QUEUE_CAPACITY
+        || q.head < 0 || q.head >= QUEUE_CAPACITY) {      // stale-state guard
         signalOne(sem.mutex); signalOne(sem.full); return false;
     }
     out = q.slots[q.head];

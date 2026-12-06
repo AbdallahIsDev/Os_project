@@ -6,6 +6,7 @@
 #include <thread>
 #include <atomic>
 #include <chrono>
+#include <memory>
 
 static ChatMessage makeMsg(int seq, const char* sender, const char* text) {
     ChatMessage m{};
@@ -19,9 +20,11 @@ static int failures = 0;
 #define CHECK(cond, name) do { \
     if (cond) { std::printf("PASS: %s\n", name); } \
     else { std::printf("FAIL: %s\n", name); failures++; } \
+    std::fflush(stdout); \
 } while (0)
 
 int main() {
+    std::setvbuf(stdout, nullptr, _IOLBF, 0);
     SharedChatState state{}; // zeroed: simulates Person 1 creator
     state.magic = SHARED_MAGIC;
     state.version = SHARED_VERSION;
@@ -30,17 +33,29 @@ int main() {
     ChatMessage tmp{};
     CHECK(!sync.send(makeMsg(0, "A", "early"), Endpoint::A), "send before init rejected");
     CHECK(!sync.receive(tmp, Endpoint::B), "receive before init rejected");
+    CHECK(!sync.receiveTimeout(tmp, Endpoint::B, 10), "receiveTimeout before init rejected");
 
     CHECK(!sync.init(nullptr), "init(null) rejected");
+    {   // state whose creator has not set magic/version yet
+        SharedChatState notReady{};
+        Synchronization sBad;
+        CHECK(!sBad.init(&notReady), "init rejects state without magic/version");
+    }
     CHECK(sync.init(&state), "init(state) ok");
-    CHECK(sync.init(&state), "init twice ok (idempotent)");
+    CHECK(sync.init(&state), "init twice same state ok (idempotent)");
+    {
+        SharedChatState other{};
+        other.magic = SHARED_MAGIC; other.version = SHARED_VERSION;
+        CHECK(!sync.init(&other), "second init with different state rejected");
+    }
     sync.cleanup();
     sync.cleanup(); // must be safe
     CHECK(true, "double cleanup safe");
     CHECK(!sync.send(makeMsg(0, "A", "late"), Endpoint::A), "send after cleanup rejected");
 
     // --- Stage 2: producer-consumer (fresh state + fresh semaphores) ---
-    SharedChatState st2{};
+    auto st2Owner = std::make_unique<SharedChatState>();
+    SharedChatState& st2 = *st2Owner;
     st2.magic = SHARED_MAGIC; st2.version = SHARED_VERSION;
     Synchronization s2;
     CHECK(s2.init(&st2), "stage2 init");
@@ -91,6 +106,77 @@ int main() {
     }
     CHECK(drainOk, "drained seq 1..10 in order, nothing lost/duplicated");
     CHECK(st2.aToB.count == 0, "count 0 after drain");
+
+    // (e) non-terminated caller arrays are terminated on copy
+    {
+        ChatMessage raw{};
+        raw.seq = 5;
+        std::memset(raw.sender, 'X', sizeof(raw.sender));
+        std::memset(raw.text, 'Y', sizeof(raw.text));
+        CHECK(s2.send(raw, Endpoint::A), "send unterminated arrays");
+        CHECK(s2.receive(r, Endpoint::B), "receive unterminated arrays");
+        CHECK(r.sender[31] == '\0' && std::strlen(r.sender) == 31
+           && r.text[255] == '\0' && std::strlen(r.text) == 255,
+              "sender/text forced terminated in queue");
+    }
+
+    // (f) corrupt tail/head indices rejected, tokens restored
+    const int savedTail = st2.aToB.tail;
+    st2.aToB.tail = 99;
+    CHECK(!s2.send(makeMsg(0, "A", "x"), Endpoint::A), "send with corrupt tail rejected");
+    st2.aToB.tail = savedTail;
+    CHECK(s2.send(makeMsg(20, "A", "after-tail-fix"), Endpoint::A), "send works after tail fixed");
+    CHECK(s2.receive(r, Endpoint::B) && r.seq == 20, "receive tail-fix message (token restored)");
+    CHECK(s2.send(makeMsg(21, "A", "head-test"), Endpoint::A), "send for corrupt-head test");
+    const int savedHead = st2.aToB.head;
+    st2.aToB.head = -5;
+    CHECK(!s2.receiveTimeout(r, Endpoint::B, 2000), "receive with corrupt head rejected");
+    st2.aToB.head = savedHead;
+    CHECK(s2.receiveTimeout(r, Endpoint::B, 2000) && r.seq == 21,
+          "receive works after head fixed (full token restored)");
+
+    // (g) B->A full-block mirror
+    {
+        bool fillB = true;
+        for (int i = 0; i < QUEUE_CAPACITY; i++)
+            fillB = s2.send(makeMsg(i, "B", "fillB"), Endpoint::B) && fillB;
+        CHECK(fillB, "filled bToA to capacity");
+        std::atomic<bool> sentB11{false};
+        std::thread prodB([&] { sentB11 = s2.send(makeMsg(10, "B", "elevenB"), Endpoint::B); });
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        CHECK(!sentB11.load(), "11th B send blocked while bToA full");
+        CHECK(s2.receive(r, Endpoint::A) && r.seq == 0, "A receive frees bToA slot");
+        prodB.join();
+        bool drainB = sentB11.load();
+        for (int expect = 1; expect <= 10; expect++)
+            drainB = s2.receive(r, Endpoint::A) && r.seq == expect && drainB;
+        CHECK(drainB, "bToA drained 1..10 in order");
+    }
+
+    // (h) receiveTimeout deadline also bounds the mutex wait:
+    // grab the A2B mutex externally (simulates peer stuck in critical section)
+    {
+        CHECK(s2.send(makeMsg(42, "A", "deadline"), Endpoint::A), "send for deadline test");
+        HANDLE ext = OpenSemaphoreA(SEMAPHORE_MODIFY_STATE | SYNCHRONIZE, FALSE,
+                                     "Local\\OSChat_A2B_Mutex");
+        CHECK(ext != nullptr, "opened A2B mutex externally");
+        CHECK(ext && WaitForSingleObject(ext, 0) == WAIT_OBJECT_0, "external hold on mutex");
+        std::atomic<bool> timedDone{false};
+        std::atomic<bool> timedResult{true};
+        std::thread asker([&] {
+            ChatMessage local{};
+            timedResult = s2.receiveTimeout(local, Endpoint::B, 300);
+            timedDone = true;
+        });
+        asker.detach();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+        CHECK(timedDone.load() && !timedResult.load(),
+              "receiveTimeout returns false within deadline while mutex held");
+        if (ext) { ReleaseSemaphore(ext, 1, nullptr); CloseHandle(ext); }
+        std::this_thread::sleep_for(std::chrono::milliseconds(300)); // let detached thread settle in RED
+        CHECK(s2.receiveTimeout(r, Endpoint::B, 2000) && r.seq == 42,
+              "message still receivable after external release (full token restored)");
+    }
 
     s2.cleanup();
 

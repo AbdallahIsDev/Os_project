@@ -1,5 +1,7 @@
 // Two-process proof for Synchronization (Person 2).
-// Usage: sync_test <A|B> <logfile> [count]
+// Usage: sync_test <A|B> <logfile> [count] [gatefile]
+// If gatefile is given, wait (max 10s) for it to appear before creating
+// the mapping, so A and B really do start at the same instant.
 // Allocates its own mapping by Person 1's rules (creator zeroes state and
 // sets magic last; the other process waits for magic), then loops:
 // send one message, receive one, verify seq/sender/text and order.
@@ -12,7 +14,7 @@
 
 int main(int argc, char** argv) {
     if (argc < 3 || (std::strcmp(argv[1], "A") != 0 && std::strcmp(argv[1], "B") != 0)) {
-        std::fprintf(stderr, "usage: sync_test <A|B> <logfile> [count]\n");
+        std::fprintf(stderr, "usage: sync_test <A|B> <logfile> [count] [gatefile]\n");
         return 2;
     }
     const bool isA = argv[1][0] == 'A';
@@ -20,7 +22,24 @@ int main(int argc, char** argv) {
     const char other = isA ? 'B' : 'A';
     const char* logPath = argv[2];
     const int count = argc > 3 ? std::atoi(argv[3]) : 20;
+    if (count < 1) {
+        std::fprintf(stderr, "[%c] count must be >= 1\n", me);
+        return 2;
+    }
     Endpoint myEndpoint = isA ? Endpoint::A : Endpoint::B;
+
+    if (argc > 4) { // start gate: both processes released together by the script
+        bool open = false;
+        for (int i = 0; i < 1000 && !open; i++) {
+            DWORD attr = GetFileAttributesA(argv[4]);
+            open = attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY);
+            if (!open) Sleep(10);
+        }
+        if (!open) {
+            std::fprintf(stderr, "[%c] timed out waiting for start gate %s\n", me, argv[4]);
+            return 3;
+        }
+    }
 
     HANDLE mapping = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr,
         PAGE_READWRITE, 0, (DWORD)sizeof(SharedChatState),

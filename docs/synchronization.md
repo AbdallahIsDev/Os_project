@@ -37,14 +37,23 @@ for Person 1's creator process to set `magic` — never for messages.
 ## Startup handshake (with Person 1)
 Creator of the mapping zeroes the state, sets head/tail/count = 0, sets
 `version`, sets `magic` last. The second process waits for `magic`
-before touching any queue and never re-zeroes.
+before touching any queue and never re-zeroes. `Synchronization::init()`
+enforces this: it rejects a state whose magic/version are not set, and
+rejects re-init with a different state pointer. `receiveTimeout()` bounds
+the **total** wait (full + mutex) by its deadline and restores the full
+token on expiry.
 
 ## Stale objects warning
-Named semaphores live in the session until the last handle closes. If a
-test process crashes, its handles close with the process, but a crashed
-run mid-send can leave counts/stale messages behind. Restart both
-processes together; reboot/logoff clears everything. Clean exit =
-`CloseHandle` on all six handles (our `cleanup()`).
+Named objects die when the **last** handle closes — so stale counts/state
+survive only while some process still holds a handle (a crashed process
+closes its own handles; a surviving peer keeps the epoch alive). After
+any hang/crash: make sure no old partner process is still running,
+restart both processes together; reboot/logoff clears everything. Clean
+exit = `CloseHandle` on all six handles (our `cleanup()`).
+Same-session note: `Local\` objects are usable by any process of the same
+user in this logon session (default DACL). Don't run untrusted
+same-account code during the demo — it could squat the names. This is
+the accepted course trust model, not a security boundary.
 
 ## How to test / how others integrate
 

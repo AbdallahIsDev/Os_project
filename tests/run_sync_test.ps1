@@ -26,13 +26,20 @@ foreach ($run in 1..$Runs) {
     $logA = Join-Path $build "sync_A.log"
     $logB = Join-Path $build "sync_B.log"
     Remove-Item $logA, $logB -ErrorAction SilentlyContinue
+    $gate = Join-Path $build "start_gate.txt"
+    Remove-Item $gate -ErrorAction SilentlyContinue
     # NOTE: no -NoNewWindow: on Windows PowerShell 5.1 it loses the exit code.
-    $pA = Start-Process $exe -ArgumentList @("A", $logA, $Count) -PassThru
-    $pB = Start-Process $exe -ArgumentList @("B", $logB, $Count) -PassThru
+    # Both processes wait on the gate file, then race CreateFileMapping together.
+    $pA = Start-Process $exe -ArgumentList @("A", $logA, $Count, $gate) -PassThru
+    $pB = Start-Process $exe -ArgumentList @("B", $logB, $Count, $gate) -PassThru
+    Set-Content $gate "go"
     $doneA = $pA.WaitForExit($TimeoutMs)
     $doneB = $pB.WaitForExit($TimeoutMs)
-    if (-not $doneA) { $pA.Kill(); Write-Host "run $run A TIMEOUT"; exit 1 }
-    if (-not $doneB) { $pB.Kill(); Write-Host "run $run B TIMEOUT"; exit 1 }
+    if (-not $doneA -or -not $doneB) {
+        foreach ($p in @($pA, $pB)) { if (-not $p.HasExited) { $p.Kill() } }
+        Write-Host "run $run TIMEOUT (both killed; a surviving peer would poison the next run)"
+        exit 1
+    }
     $pA.WaitForExit() | Out-Null; $pB.WaitForExit() | Out-Null # populate ExitCode
     Write-Host "run $run exit codes A=$($pA.ExitCode) B=$($pB.ExitCode)"
     if ($pA.ExitCode -ne 0 -or $pB.ExitCode -ne 0) { Write-Host "run $run FAIL (exit code)"; exit 1 }
