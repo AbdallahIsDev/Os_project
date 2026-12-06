@@ -1,6 +1,6 @@
 #pragma once
 // Synchronization (Person 2): named Windows semaphores guarding the two
-// shared-memory queues (A->B and B->A). See docs/synchronization.md.
+// shared-memory queues (A->B and B->A). See docs/person2-synchronization.md.
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
