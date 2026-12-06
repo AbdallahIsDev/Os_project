@@ -26,6 +26,13 @@ public:
     bool init(SharedChatState* state);
     void cleanup(); // CloseHandle on every semaphore; safe to call twice.
 
+    // Producer-consumer on the shared queues (spec order is mandatory):
+    // send:    wait(empty) -> wait(mutex) -> copy+tail/count -> release(mutex) -> signal(full)
+    // receive: wait(full)  -> wait(mutex) -> copy+head/count -> release(mutex) -> signal(empty)
+    bool send(const ChatMessage& msg, Endpoint from);              // A->aToB, B->bToA
+    bool receive(ChatMessage& out, Endpoint to);                   // blocking
+    bool receiveTimeout(ChatMessage& out, Endpoint to, unsigned long ms);
+
 private:
     struct DirectionSemaphores {
         HANDLE empty = nullptr;

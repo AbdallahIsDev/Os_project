@@ -8,6 +8,12 @@ bool createOne(HANDLE& out, const char* name, LONG initial, LONG maximum) {
 void closeOne(HANDLE& h) {
     if (h) { CloseHandle(h); h = nullptr; }
 }
+bool waitOne(HANDLE h, DWORD ms) {
+    return h && WaitForSingleObject(h, ms) == WAIT_OBJECT_0;
+}
+bool signalOne(HANDLE h) {
+    return h && ReleaseSemaphore(h, 1, nullptr) != FALSE;
+}
 } // namespace
 
 Synchronization::~Synchronization() { cleanup(); }
@@ -29,6 +35,48 @@ bool Synchronization::init(SharedChatState* state) {
     state_ = state;
     ready_ = true;
     return true;
+}
+
+bool Synchronization::send(const ChatMessage& msg, Endpoint from) {
+    if (!ready_ || !state_) return false;
+    DirectionSemaphores& sem = (from == Endpoint::A) ? a2b_ : b2a_;
+    MessageQueue& q = (from == Endpoint::A) ? state_->aToB : state_->bToA;
+
+    if (!waitOne(sem.empty, INFINITE)) return false;      // block while full
+    if (!waitOne(sem.mutex, INFINITE)) { signalOne(sem.empty); return false; }
+    // --- critical section: copy + index update only ---
+    if (q.count < 0 || q.count >= QUEUE_CAPACITY) {       // stale-count guard
+        signalOne(sem.mutex); signalOne(sem.empty); return false;
+    }
+    q.slots[q.tail] = msg;
+    q.tail = (q.tail + 1) % QUEUE_CAPACITY;
+    q.count++;
+    // --- end critical section ---
+    signalOne(sem.mutex);
+    return signalOne(sem.full);
+}
+
+bool Synchronization::receiveTimeout(ChatMessage& out, Endpoint to, unsigned long ms) {
+    if (!ready_ || !state_) return false;
+    DirectionSemaphores& sem = (to == Endpoint::B) ? a2b_ : b2a_;
+    MessageQueue& q = (to == Endpoint::B) ? state_->aToB : state_->bToA;
+
+    if (!waitOne(sem.full, ms)) return false;             // timeout: out untouched
+    if (!waitOne(sem.mutex, INFINITE)) { signalOne(sem.full); return false; }
+    // --- critical section: copy out + index update only ---
+    if (q.count <= 0 || q.count > QUEUE_CAPACITY) {       // stale-count guard
+        signalOne(sem.mutex); signalOne(sem.full); return false;
+    }
+    out = q.slots[q.head];
+    q.head = (q.head + 1) % QUEUE_CAPACITY;
+    q.count--;
+    // --- end critical section ---
+    signalOne(sem.mutex);
+    return signalOne(sem.empty);
+}
+
+bool Synchronization::receive(ChatMessage& out, Endpoint to) {
+    return receiveTimeout(out, to, INFINITE);
 }
 
 void Synchronization::cleanup() {
