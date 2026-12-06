@@ -14,7 +14,7 @@ New-Item -ItemType Directory -Force -Path $build | Out-Null
 $env:PATH = "$(Split-Path $Compiler);$env:PATH"
 
 $exe = Join-Path $build "sync_test.exe"
-& $Compiler -std=c++17 -Wall -Wextra -mconsole `
+& $Compiler -std=c++17 -Wall -Wextra -mconsole -static `
     -I (Join-Path $root "common") -I (Join-Path $root "src/synchronization") `
     (Join-Path $root "tests/sync_test.cpp") `
     (Join-Path $root "src/synchronization/Synchronization.cpp") `

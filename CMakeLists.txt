@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.20)
+project(OS_Chat_Synchronization CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+find_package(Threads REQUIRED)
+
+# Person 2 module: named-semaphore producer-consumer over SharedChatState.
+add_library(synchronization STATIC src/synchronization/Synchronization.cpp)
+target_include_directories(synchronization PUBLIC common src/synchronization)
+target_link_libraries(synchronization PUBLIC Threads::Threads)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    # standalone exes on lab PCs: no libstdc++/libwinpthread DLL hunt at demo time
+    target_link_options(synchronization PUBLIC -static)
+endif()
+
+add_executable(sync_unit tests/sync_unit.cpp)
+target_link_libraries(sync_unit PRIVATE synchronization)
+
+add_executable(sync_test tests/sync_test.cpp)
+target_link_libraries(sync_test PRIVATE synchronization)
+
+enable_testing()
+add_test(NAME sync_unit COMMAND sync_unit)
+# Two-process proof (real IPC) is tests/run_sync_test.ps1, kept as a script
+# because it must launch A and B concurrently and check both logs.

@@ -46,6 +46,22 @@ run mid-send can leave counts/stale messages behind. Restart both
 processes together; reboot/logoff clears everything. Clean exit =
 `CloseHandle` on all six handles (our `cleanup()`).
 
+## How to test / how others integrate
+
+- Unit: `sync_unit` (CMake/CTest) — init/cleanup, in-order send/receive
+  both directions, empty-queue timeout, and the 11th-send-blocks-on-full
+  case. Expected: `RESULT: PASS`.
+- Two-process proof: `tests/run_sync_test.ps1` builds `sync_test`, runs
+  role A and role B at the same time (20 messages each way, twice).
+  Expected: `SYNC TEST PASS`, exit codes 0/0, logs in order, no gaps.
+- Person 1 integration: create/map `Local\OSChat_SharedMemory`
+  (creator zeroes + `magic` last, other waits for `magic`), then pass the
+  `SharedChatState*` to `Synchronization::init()`. Do not touch
+  `head/tail/count` outside `send()`/`receive()`.
+- Person 5 (GUI) integration: call `send()`/`receive()` from a worker
+  thread, never block the Qt UI thread; post received messages to the UI
+  with signals/slots. `receiveTimeout()` exists for short polls if needed.
+
 ## Likely viva questions
 - What is a semaphore? A kernel counter; wait decrements/blocks,
   signal increments (up to max).
