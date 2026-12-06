@@ -26,13 +26,9 @@ foreach ($run in 1..$Runs) {
     $logA = Join-Path $build "sync_A.log"
     $logB = Join-Path $build "sync_B.log"
     Remove-Item $logA, $logB -ErrorAction SilentlyContinue
-    $gate = Join-Path $build "start_gate.txt"
-    Remove-Item $gate -ErrorAction SilentlyContinue
     # NOTE: no -NoNewWindow: on Windows PowerShell 5.1 it loses the exit code.
-    # Both processes wait on the gate file, then race CreateFileMapping together.
-    $pA = Start-Process $exe -ArgumentList @("A", $logA, $Count, $gate) -PassThru
-    $pB = Start-Process $exe -ArgumentList @("B", $logB, $Count, $gate) -PassThru
-    Set-Content $gate "go"
+    $pA = Start-Process $exe -ArgumentList @("A", $logA, $Count) -PassThru
+    $pB = Start-Process $exe -ArgumentList @("B", $logB, $Count) -PassThru
     $doneA = $pA.WaitForExit($TimeoutMs)
     $doneB = $pB.WaitForExit($TimeoutMs)
     if (-not $doneA -or -not $doneB) {

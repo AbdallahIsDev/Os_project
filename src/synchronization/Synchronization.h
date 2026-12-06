@@ -1,7 +1,6 @@
 #pragma once
 // Synchronization (Person 2): named Windows semaphores guarding the two
-// shared-memory queues. See docs/superpowers/specs/2026-12-06-synchronization-design.md
-// and docs/synchronization.md (viva notes).
+// shared-memory queues (A->B and B->A). See docs/synchronization.md.
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -32,8 +31,7 @@ public:
     // receive: wait(full)  -> wait(mutex) -> copy+head/count -> release(mutex) -> signal(empty)
     bool send(const ChatMessage& msg, Endpoint from);              // A->aToB, B->bToA
     bool receive(ChatMessage& out, Endpoint to);                   // blocking
-    // Total wait (full + mutex) is bounded by ms; on timeout the full
-    // token is restored and `out` is untouched.
+    // ms bounds the wait for a message; on timeout `out` is untouched.
     bool receiveTimeout(ChatMessage& out, Endpoint to, unsigned long ms);
 
 private:

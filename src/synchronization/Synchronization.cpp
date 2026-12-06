@@ -66,15 +66,8 @@ bool Synchronization::receiveTimeout(ChatMessage& out, Endpoint to, unsigned lon
     DirectionSemaphores& sem = (to == Endpoint::B) ? a2b_ : b2a_;
     MessageQueue& q = (to == Endpoint::B) ? state_->aToB : state_->bToA;
 
-    const ULONGLONG start = GetTickCount64();
     if (!waitOne(sem.full, ms)) return false;             // timeout: out untouched
-    DWORD mutexWait = INFINITE;                           // bound total wait by deadline
-    if (ms != INFINITE) {
-        ULONGLONG elapsed = GetTickCount64() - start;
-        if (elapsed > ms) { signalOne(sem.full); return false; }
-        mutexWait = elapsed >= ms ? 0 : (DWORD)(ms - elapsed);
-    }
-    if (!waitOne(sem.mutex, mutexWait)) { signalOne(sem.full); return false; }
+    if (!waitOne(sem.mutex, INFINITE)) { signalOne(sem.full); return false; }
     // --- critical section: copy out + index update only ---
     if (q.count <= 0 || q.count > QUEUE_CAPACITY
         || q.head < 0 || q.head >= QUEUE_CAPACITY) {      // stale-state guard
