@@ -1,2 +1,5 @@
 build/
 .superpowers/
+.qtcreator/
+*.autosave
+*.user
