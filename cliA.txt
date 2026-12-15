@@ -1,5 +1,0 @@
-PASS: send before connect rejected
-PASS: receive before connect rejected
-PASS: connect ok
-PASS: second connect rejected
-PASS: A send ok
