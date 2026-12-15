@@ -2,7 +2,7 @@
 #define SHAREDMEMORY_H
 
 #include <windows.h>
-#include "../../common/SharedChat.h"
+#include "SharedChat.h"
 
 class SharedMemory {
 private:
