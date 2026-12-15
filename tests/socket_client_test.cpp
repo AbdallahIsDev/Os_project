@@ -14,6 +14,7 @@ static int failures = 0;
 } while (0)
 
 int main(int argc, char** argv) {
+    std::setvbuf(stdout, nullptr, _IONBF, 0); // logs must appear when redirected
     if (argc < 2 || (std::strcmp(argv[1], "A") != 0 && std::strcmp(argv[1], "B") != 0)) {
         std::fprintf(stderr, "usage: socket_client_test <A|B>\n");
         return 2;

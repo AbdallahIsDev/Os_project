@@ -117,7 +117,7 @@ bool Client::receiveLine(std::string& out) {
             return false;
         }
 
-        buffer.append(temp, bytesReceived);
+        buffer.append(temp, static_cast<size_t>(bytesReceived));
     }
 }
 
