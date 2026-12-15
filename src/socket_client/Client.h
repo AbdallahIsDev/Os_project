@@ -19,6 +19,10 @@ public:
     // الجزء الثاني: تعريف الدوال المستخدمة في الاتصال
     // هذه الدوال تسمح لباقي أجزاء البرنامج بالتعامل مع السيرفر.
     Client();
+    ~Client();
+
+    Client(const Client&) = delete;
+    Client& operator=(const Client&) = delete;
 
     bool connectToServer(const std::string& ip, int port);
 
