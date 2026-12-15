@@ -25,3 +25,9 @@ enable_testing()
 add_test(NAME sync_unit COMMAND sync_unit)
 # Two-process proof (real IPC) is tests/run_sync_test.ps1, kept as a script
 # because it must launch A and B concurrently and check both logs.
+# Person 4: Socket Client
+add_library(socket_client STATIC src/socket_client/Client.cpp)
+
+target_include_directories(socket_client PUBLIC src/socket_client)
+
+target_link_libraries(socket_client PUBLIC ws2_32)
