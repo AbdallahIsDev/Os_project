@@ -21,6 +21,13 @@ target_link_libraries(sync_unit PRIVATE synchronization)
 add_executable(sync_test tests/sync_test.cpp)
 target_link_libraries(sync_test PRIVATE synchronization)
 
+# Person 1 module: named shared memory (layout in common/SharedChat.h).
+add_library(shared_memory STATIC src/SharedMemory/src/shared_memory/SharedMemory.cpp)
+target_include_directories(shared_memory PUBLIC common src/SharedMemory/src/shared_memory)
+
+add_executable(shared_memory_test src/SharedMemory/shared_memory_test.cpp)
+target_link_libraries(shared_memory_test PRIVATE shared_memory)
+
 enable_testing()
 add_test(NAME sync_unit COMMAND sync_unit)
 # Two-process proof (real IPC) is tests/run_sync_test.ps1, kept as a script
