@@ -1,4 +1,9 @@
 #pragma once
+// Qt defines a macro named "slots"; a member named slots breaks when this
+// header is included after Qt headers. Undefine it before the layout.
+#ifdef slots
+#undef slots
+#endif
 // Frozen shared-memory layout for the OS Chat project.
 // Owner of the mapping: Person 1. Owner of the semaphores/queue rules: Person 2.
 // Plain fixed-size data only: no std::string, no QString, no pointers.

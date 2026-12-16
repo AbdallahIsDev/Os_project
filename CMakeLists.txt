@@ -51,9 +51,9 @@ target_link_libraries(socket_client_test PRIVATE socket_client)
 # Two-client socket proof (real server + client) is tests/run_socket_test.ps1.
 
 # Person 5 module: Qt GUI on top of the other four parts (optional build).
-find_package(Qt6 QUIET COMPONENTS Core Widgets)
+find_package(Qt6 QUIET COMPONENTS Core Widgets Network)
 if(NOT Qt6_FOUND AND DEFINED ENV{Qt6_DIR})
-    find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
+    find_package(Qt6 REQUIRED COMPONENTS Core Widgets Network)
 endif()
 if(Qt6_FOUND)
     qt_standard_project_setup()
@@ -65,7 +65,7 @@ if(Qt6_FOUND)
     target_include_directories(chatgui PRIVATE
         src/chatgui src/socket_client src/SharedMemory/src/shared_memory)
     target_link_libraries(chatgui PRIVATE
-        Qt::Core Qt::Widgets synchronization shared_memory socket_client)
+        Qt::Core Qt::Widgets Qt::Network synchronization shared_memory socket_client)
 else()
     message(STATUS "Qt6 not found: skipping chatgui target (backend tests still build)")
 endif()
