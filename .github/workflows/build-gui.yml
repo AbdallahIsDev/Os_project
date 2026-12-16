@@ -1,0 +1,54 @@
+name: Build GUI (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feat/**", "ci/**", "fix/**"]
+    paths:
+      - "**.cpp"
+      - "**.h"
+      - "**.ui"
+      - "CMakeLists.txt"
+      - ".github/workflows/build-gui.yml"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          host: windows
+          target: desktop
+          arch: win64_mingw
+          cache: true
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_CXX_COMPILER=${env:Qt6_DIR}/../../../..\Tools\mingw1310_64\bin\g++.exe
+
+      - name: Build
+        shell: pwsh
+        run: cmake --build build --config Release
+
+      - name: Collect GUI exe and Qt DLLs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item build\chatgui.exe dist\
+          # windeployqt needs the MinGW bin (libstdc++/libgcc) on PATH
+          $env:PATH = "$env:Qt6_DIR\..\..\..\Tools\mingw1310_64\bin;$env:PATH"
+          & "$env:Qt6_DIR\..\..\..\bin\windeployqt.exe" --release dist\chatgui.exe
+
+      - name: Upload GUI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chatgui-windows
+          path: dist/
+          if-no-files-found: error

@@ -52,6 +52,9 @@ target_link_libraries(socket_client_test PRIVATE socket_client)
 
 # Person 5 module: Qt GUI on top of the other four parts (optional build).
 find_package(Qt6 QUIET COMPONENTS Core Widgets)
+if(NOT Qt6_FOUND AND DEFINED ENV{Qt6_DIR})
+    find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
+endif()
 if(Qt6_FOUND)
     qt_standard_project_setup()
     qt_add_executable(chatgui WIN32
