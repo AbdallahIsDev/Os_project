@@ -31,7 +31,7 @@ signals:
 private:
     Ui::MainWindow *ui;
 
-    enum Mode { None, SharedMemory, Network };
+    enum Mode { None, SharedMemMode, Network };
     Mode mode_ = None;
     Endpoint endpoint_ = Endpoint::A;
     QString myName_ = "Me";

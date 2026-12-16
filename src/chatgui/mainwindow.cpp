@@ -91,7 +91,7 @@ MainWindow::MainWindow(QWidget *parent)
         }
 
         bool sent = false;
-        if (mode_ == SharedMemory) {
+        if (mode_ == SharedMemMode) {
             ChatMessage msg{};
             msg.seq = 0;
             std::snprintf(msg.sender, sizeof(msg.sender), "%s",
@@ -118,7 +118,7 @@ MainWindow::MainWindow(QWidget *parent)
 
 void MainWindow::startSharedMemory(const QString& role)
 {
-    mode_ = SharedMemory;
+    mode_ = SharedMemMode;
     endpoint_ = (role == "A") ? Endpoint::A : Endpoint::B;
     myName_ = "Person " + role;
 
