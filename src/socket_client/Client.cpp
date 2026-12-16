@@ -6,8 +6,19 @@ Client::Client()
       winsockInitialized(false) {
 }
 
+Client::~Client() {
+    disconnect();
+}
+
 // الجزء الأول: الاتصال بالسيرفر
 bool Client::connectToServer(const std::string& ip, int port) {
+
+    if (clientSocket != INVALID_SOCKET) {
+        return false; // already connected; disconnect first
+    }
+    if (port < 1 || port > 65535) {
+        return false;
+    }
 
     WSADATA wsaData;
 
@@ -106,7 +117,7 @@ bool Client::receiveLine(std::string& out) {
             return false;
         }
 
-        buffer.append(temp, bytesReceived);
+        buffer.append(temp, static_cast<size_t>(bytesReceived));
     }
 }
 
@@ -114,6 +125,7 @@ bool Client::receiveLine(std::string& out) {
 void Client::disconnect() {
 
     if (clientSocket != INVALID_SOCKET) {
+        shutdown(clientSocket, SD_BOTH); // wake a blocked recv on another thread
         closesocket(clientSocket);
         clientSocket = INVALID_SOCKET;
     }

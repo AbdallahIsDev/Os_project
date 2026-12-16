@@ -31,12 +31,17 @@ static int send_all(SOCKET s, const char *data, int len)
 /* Forward the complete line to every client except the sender */
 static void forward_line(SOCKET from, const char *line, int len)
 {
+    SOCKET targets[MAX_CLIENTS];
+    int count = 0;
     EnterCriticalSection(&g_lock);
     for (int i = 0; i < MAX_CLIENTS; i++) {
         if (g_clients[i] != INVALID_SOCKET && g_clients[i] != from)
-            send_all(g_clients[i], line, len);
+            targets[count++] = g_clients[i];
     }
     LeaveCriticalSection(&g_lock);
+    for (int i = 0; i < count; i++) {
+        send_all(targets[i], line, len);
+    }
 }
 
 static void remove_client(SOCKET s)
