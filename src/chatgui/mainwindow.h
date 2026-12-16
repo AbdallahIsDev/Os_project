@@ -2,6 +2,13 @@
 #define MAINWINDOW_H
 
 #include <QMainWindow>
+#include <QThread>
+#include <memory>
+
+#include "Client.h"
+#include "SharedChat.h"
+#include "SharedMemory.h"
+#include "Synchronization.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -17,7 +24,29 @@ public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
 
+signals:
+    void messageReceived(const QString& line);
+    void connectionFailed(const QString& why);
+
 private:
     Ui::MainWindow *ui;
+
+    enum Mode { None, SharedMemory, Network };
+    Mode mode_ = None;
+    Endpoint endpoint_ = Endpoint::A;
+    QString myName_ = "Me";
+
+    // Shared memory mode (Person 1 + Person 2)
+    SharedMemory sharedMemory_;
+    Synchronization sync_;
+    QThread* receiverThread_ = nullptr;
+    volatile bool stopReceiver_ = false;
+
+    // Network mode (Person 4)
+    std::unique_ptr<Client> client_;
+
+    void startSharedMemory(const QString& role);
+    void startNetwork(const QString& name, const QString& ip, int port);
+    void addLine(const QString& line);
 };
 #endif // MAINWINDOW_H
