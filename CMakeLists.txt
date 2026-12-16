@@ -49,3 +49,20 @@ target_link_libraries(socket_client_test PRIVATE socket_client)
 # Dynamic link is fine here (the test harness sets PATH to the MinGW bin).
 
 # Two-client socket proof (real server + client) is tests/run_socket_test.ps1.
+
+# Person 5 module: Qt GUI on top of the other four parts (optional build).
+find_package(Qt6 QUIET COMPONENTS Core Widgets)
+if(Qt6_FOUND)
+    qt_standard_project_setup()
+    qt_add_executable(chatgui WIN32
+        src/chatgui/main.cpp
+        src/chatgui/mainwindow.cpp
+        src/chatgui/mainwindow.h
+        src/chatgui/mainwindow.ui)
+    target_include_directories(chatgui PRIVATE
+        src/chatgui src/socket_client src/SharedMemory/src/shared_memory)
+    target_link_libraries(chatgui PRIVATE
+        Qt::Core Qt::Widgets synchronization shared_memory socket_client)
+else()
+    message(STATUS "Qt6 not found: skipping chatgui target (backend tests still build)")
+endif()
