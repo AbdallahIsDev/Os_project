@@ -31,7 +31,7 @@ signals:
 private:
     Ui::MainWindow *ui;
 
-    enum Mode { None, SharedMemory, Network };
+    enum Mode { None, SharedMemMode, Network };
     Mode mode_ = None;
     Endpoint endpoint_ = Endpoint::A;
     QString myName_ = "Me";
@@ -48,5 +48,6 @@ private:
     void startSharedMemory(const QString& role);
     void startNetwork(const QString& name, const QString& ip, int port);
     void addLine(const QString& line);
+    static QString localLanIp();
 };
 #endif // MAINWINDOW_H

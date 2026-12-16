@@ -1,10 +1,15 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 
+#include <QCoreApplication>
+#include <QFileInfo>
 #include <QHostAddress>
+#include <QNetworkInterface>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QProcess>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QThread>
 #include <cstdio>
 
@@ -16,6 +21,24 @@ MainWindow::MainWindow(QWidget *parent)
 
     ui->stackedWidget->setCurrentWidget(ui->page);
     ui->modelLabel->setText("Disconnected");
+
+    // Show only the fields the selected mode needs, and pre-fill the
+    // Server Ip field with this machine's LAN address in Network mode.
+    auto updateModeFields = [this]() {
+        const bool network = ui->networkRadio->isChecked();
+        ui->label_4->setVisible(network);   // "Server Ip" label
+        ui->ipInput->setVisible(network);
+        ui->label_5->setVisible(network);   // "Port" label
+        ui->portInput->setVisible(network);
+        ui->label_3->setVisible(!network);  // "Choose Role" label
+        ui->roleCombo->setVisible(!network);
+        if (network && ui->ipInput->text().trimmed().isEmpty()) {
+            ui->ipInput->setText(localLanIp());
+        }
+    };
+    connect(ui->sharedMemoryRadio, &QRadioButton::toggled, this, updateModeFields);
+    connect(ui->networkRadio, &QRadioButton::toggled, this, updateModeFields);
+    updateModeFields();
 
     connect(this, &MainWindow::messageReceived, this, [this](const QString& line) {
         ui->messageList->addItem(line);
@@ -88,7 +111,7 @@ MainWindow::MainWindow(QWidget *parent)
         }
 
         bool sent = false;
-        if (mode_ == SharedMemory) {
+        if (mode_ == SharedMemMode) {
             ChatMessage msg{};
             msg.seq = 0;
             std::snprintf(msg.sender, sizeof(msg.sender), "%s",
@@ -115,7 +138,7 @@ MainWindow::MainWindow(QWidget *parent)
 
 void MainWindow::startSharedMemory(const QString& role)
 {
-    mode_ = SharedMemory;
+    mode_ = SharedMemMode;
     endpoint_ = (role == "A") ? Endpoint::A : Endpoint::B;
     myName_ = "Person " + role;
 
@@ -143,6 +166,17 @@ void MainWindow::startNetwork(const QString& name, const QString& ip, int port)
 {
     mode_ = Network;
     myName_ = name;
+
+    // If the server is not running yet (typical on the server PC), start
+    // the bundled socket_server.exe next to chatgui.exe. The connect below
+    // will simply fail with a clear message if no server is reachable.
+    const QString serverExe = QCoreApplication::applicationDirPath() + "/socket_server.exe";
+    if (QFileInfo::exists(serverExe)) {
+        auto* server = new QProcess(this);
+        server->setProgram(serverExe);
+        server->start();
+    }
+
     client_ = std::make_unique<Client>();
 
     if (!client_->connectToServer(ip.toStdString(), port)) {
@@ -169,6 +203,23 @@ void MainWindow::startNetwork(const QString& name, const QString& ip, int port)
 void MainWindow::addLine(const QString& line)
 {
     ui->messageList->addItem(line);
+}
+
+QString MainWindow::localLanIp()
+{
+    // First non-loopback IPv4 address of this machine (no ipconfig needed).
+    for (const QNetworkInterface& iface : QNetworkInterface::allInterfaces()) {
+        if (!(iface.flags() & QNetworkInterface::IsUp) || (iface.flags() & QNetworkInterface::IsLoopBack)) {
+            continue;
+        }
+        for (const QNetworkAddressEntry& entry : iface.addressEntries()) {
+            const QHostAddress addr = entry.ip();
+            if (addr.protocol() == QAbstractSocket::IPv4Protocol && !addr.isLoopback()) {
+                return addr.toString();
+            }
+        }
+    }
+    return "127.0.0.1";
 }
 
 MainWindow::~MainWindow()

@@ -1,0 +1,57 @@
+name: Build App (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feat/**", "ci/**", "fix/**"]
+    paths:
+      - "**.cpp"
+      - "**.h"
+      - "**.c"
+      - "**.ui"
+      - "CMakeLists.txt"
+      - ".github/workflows/build-gui.yml"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          host: windows
+          target: desktop
+          arch: win64_mingw
+          tools: tools_mingw1310
+          cache: true
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          $mingw = Join-Path $env:QT_ROOT_DIR "..\..\Tools\mingw1310_64\bin"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_CXX_COMPILER=$mingw\g++.exe" "-DCMAKE_C_COMPILER=$mingw\gcc.exe"
+
+      - name: Build (everything)
+        shell: pwsh
+        run: cmake --build build
+
+      - name: Collect app (chatgui + server + Qt DLLs in one folder)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item build\chatgui.exe dist\
+          Copy-Item build\socket_server.exe dist\
+          $mingw = Join-Path $env:QT_ROOT_DIR "..\..\Tools\mingw1310_64\bin"
+          $env:PATH = "$mingw;$env:PATH"
+          & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release dist\chatgui.exe
+          Get-ChildItem dist | Select-Object Name, Length
+
+      - name: Upload app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: os-chat-app
+          path: dist/
+          if-no-files-found: error
