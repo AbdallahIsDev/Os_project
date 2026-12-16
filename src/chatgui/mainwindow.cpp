@@ -1,9 +1,12 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 
+#include <QCoreApplication>
+#include <QFileInfo>
 #include <QHostAddress>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QProcess>
 #include <QPushButton>
 #include <QThread>
 #include <cstdio>
@@ -143,6 +146,17 @@ void MainWindow::startNetwork(const QString& name, const QString& ip, int port)
 {
     mode_ = Network;
     myName_ = name;
+
+    // If the server is not running yet (typical on the server PC), start
+    // the bundled socket_server.exe next to chatgui.exe. The connect below
+    // will simply fail with a clear message if no server is reachable.
+    const QString serverExe = QCoreApplication::applicationDirPath() + "/socket_server.exe";
+    if (QFileInfo::exists(serverExe)) {
+        auto* server = new QProcess(this);
+        server->setProgram(serverExe);
+        server->start();
+    }
+
     client_ = std::make_unique<Client>();
 
     if (!client_->connectToServer(ip.toStdString(), port)) {
