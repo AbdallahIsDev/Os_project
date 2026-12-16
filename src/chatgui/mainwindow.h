@@ -48,5 +48,6 @@ private:
     void startSharedMemory(const QString& role);
     void startNetwork(const QString& name, const QString& ip, int port);
     void addLine(const QString& line);
+    static QString localLanIp();
 };
 #endif // MAINWINDOW_H
