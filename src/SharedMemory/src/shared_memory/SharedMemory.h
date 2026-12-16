@@ -1,5 +1,5 @@
-#ifndef SHAREDMEMORY_H
-#define SHAREDMEMORY_H
+#ifndef OSCHAT_SHAREDMEMORY_H
+#define OSCHAT_SHAREDMEMORY_H
 
 #include <windows.h>
 #include "SharedChat.h"
