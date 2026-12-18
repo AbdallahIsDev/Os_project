@@ -246,10 +246,13 @@ void MainWindow::appendMessage(const QString& sender, const QString& text, bool 
                                   : "color: #f3f4f6; background: transparent;");
     layout->addWidget(nameLabel);
     layout->addWidget(textLabel);
-    widget->adjustSize();
-    // Compact fixed row: name line + text line + padding. Text may wrap to
-    // a second line only for very long messages (acceptable for this scope).
-    item->setSizeHint(QSize(ui->messageList->viewport()->width(), 56));
+    // Size the item from the widget BEFORE adding it, and let the list
+    // respect per-item heights (Adjust mode) — otherwise rows collapse.
+    ui->messageList->setResizeMode(QListView::Adjust);
+    widget->setMinimumHeight(nameLabel->sizeHint().height()
+                             + textLabel->sizeHint().height() + 16);
+    const int rowH = widget->minimumHeight() + 4;
+    item->setSizeHint(QSize(ui->messageList->viewport()->width(), rowH));
     ui->messageList->addItem(item);
     ui->messageList->setItemWidget(item, widget);
     ui->messageList->scrollToBottom();
