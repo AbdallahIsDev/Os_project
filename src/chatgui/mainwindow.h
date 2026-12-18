@@ -26,6 +26,7 @@ public:
 
 signals:
     void messageReceived(const QString& line);
+    void incomingMessage(const QString& sender, const QString& text);
     void connectionFailed(const QString& why);
 
 private:
@@ -35,6 +36,7 @@ private:
     Mode mode_ = None;
     Endpoint endpoint_ = Endpoint::A;
     QString myName_ = "Me";
+    QString peerName_; // display name of the other user in shared-memory mode
 
     // Shared memory mode (Person 1 + Person 2)
     SharedMemory sharedMemory_;
@@ -45,7 +47,8 @@ private:
     // Network mode (Person 4)
     std::unique_ptr<Client> client_;
 
-    void startSharedMemory(const QString& role);
+    void startSharedMemory(const QString& role, const QString& name);
+    void appendMessage(const QString& sender, const QString& text, bool mine);
     void startNetwork(const QString& name, const QString& ip, int port);
     void addLine(const QString& line);
     static QString localLanIp();
