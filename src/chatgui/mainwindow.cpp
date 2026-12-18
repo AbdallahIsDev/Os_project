@@ -4,8 +4,13 @@
 #include <QCoreApplication>
 #include <QFileInfo>
 #include <QHostAddress>
-#include <QNetworkInterface>
+#include <QLabel>
 #include <QLineEdit>
+#include <QVBoxLayout>
+#include <QWidget>
+#include <QListWidget>
+#include <QListWidgetItem>
+#include <QNetworkInterface>
 #include <QMessageBox>
 #include <QProcess>
 #include <QPushButton>
@@ -41,7 +46,16 @@ MainWindow::MainWindow(QWidget *parent)
     updateModeFields();
 
     connect(this, &MainWindow::messageReceived, this, [this](const QString& line) {
-        ui->messageList->addItem(line);
+        // Network lines arrive as "Name: text"; split to color own vs other.
+        const int sep = line.indexOf(": ");
+        if (sep > 0) {
+            appendMessage(line.left(sep), line.mid(sep + 2), line.left(sep) == myName_);
+        } else {
+            appendMessage(line, QString(), false);
+        }
+    });
+    connect(this, &MainWindow::incomingMessage, this, [this](const QString& sender, const QString& text) {
+        appendMessage(sender, text, false);
     });
     connect(this, &MainWindow::connectionFailed, this, [this](const QString& why) {
         QMessageBox::warning(this, "Connection failed", why);
@@ -68,8 +82,13 @@ MainWindow::MainWindow(QWidget *parent)
                                      "Please select role A or B.");
                 return;
             }
-            startSharedMemory(role);
-            mode = "Shared Memory | Person " + role;
+            if (name.isEmpty()) {
+                QMessageBox::warning(this, "Missing Name",
+                                     "Please enter your name.");
+                return;
+            }
+            startSharedMemory(role, name);
+            mode = "Shared Memory | " + myName_ + " (role " + role + ")";
         }
         // Network mode (Person 4 client talks to Person 3 server)
         else {
@@ -115,7 +134,7 @@ MainWindow::MainWindow(QWidget *parent)
             ChatMessage msg{};
             msg.seq = 0;
             std::snprintf(msg.sender, sizeof(msg.sender), "%s",
-                          endpoint_ == Endpoint::A ? "A" : "B");
+                          myName_.toUtf8().constData());
             std::snprintf(msg.text, sizeof(msg.text), "%s",
                           message.toUtf8().constData());
             sent = sync_.send(msg, endpoint_);
@@ -128,7 +147,7 @@ MainWindow::MainWindow(QWidget *parent)
                                  "The message could not be sent. Check the connection.");
             return;
         }
-        ui->messageList->addItem(myName_ + ": " + message);
+        appendMessage(myName_, message, true);
         ui->messageInput->clear();
     };
 
@@ -136,11 +155,12 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->messageInput, &QLineEdit::returnPressed, this, sendMessage);
 }
 
-void MainWindow::startSharedMemory(const QString& role)
+void MainWindow::startSharedMemory(const QString& role, const QString& name)
 {
     mode_ = SharedMemMode;
     endpoint_ = (role == "A") ? Endpoint::A : Endpoint::B;
-    myName_ = "Person " + role;
+    myName_ = name.isEmpty() ? ("Person " + role) : name;
+    peerName_ = (role == "A") ? "Person B" : "Person A";
 
     if (!sharedMemory_.init() || !sync_.init(sharedMemory_.state())) {
         emit connectionFailed("Could not open the shared memory. "
@@ -154,8 +174,8 @@ void MainWindow::startSharedMemory(const QString& role)
         while (!stopReceiver_) {
             ChatMessage incoming{};
             if (sync_.receiveTimeout(incoming, endpoint_, 200)) {
-                const QString from = incoming.sender[0] ? QString(incoming.sender) : "?";
-                emit messageReceived(from + ": " + QString(incoming.text));
+                const QString from = incoming.sender[0] ? QString(incoming.sender) : peerName_;
+                emit incomingMessage(from, QString(incoming.text));
             }
         }
     });
@@ -203,6 +223,39 @@ void MainWindow::startNetwork(const QString& name, const QString& ip, int port)
 void MainWindow::addLine(const QString& line)
 {
     ui->messageList->addItem(line);
+}
+
+void MainWindow::appendMessage(const QString& sender, const QString& text, bool mine)
+{
+    auto* item = new QListWidgetItem();
+    // Own messages: light blue tint. Other side: dark gray. Sender name is
+    // bold, with "(you)" appended for own messages so the sides are obvious.
+    auto* widget = new QWidget();
+    auto* layout = new QVBoxLayout(widget);
+    layout->setContentsMargins(10, 6, 10, 6);
+    layout->setSpacing(2);
+    widget->setStyleSheet(mine
+        ? "background-color: #dbeafe; border-radius: 8px;"
+        : "background-color: #374151; border-radius: 8px;");
+    auto* nameLabel = new QLabel(mine ? (sender + " (you)") : sender, widget);
+    nameLabel->setStyleSheet(mine ? "font-weight: bold; color: #1e40af; background: transparent;"
+                                  : "font-weight: bold; color: #e5e7eb; background: transparent;");
+    auto* textLabel = new QLabel(text, widget);
+    textLabel->setWordWrap(true);
+    textLabel->setStyleSheet(mine ? "color: #1e3a8a; background: transparent;"
+                                  : "color: #f3f4f6; background: transparent;");
+    layout->addWidget(nameLabel);
+    layout->addWidget(textLabel);
+    // Size the item from the widget BEFORE adding it, and let the list
+    // respect per-item heights (Adjust mode) — otherwise rows collapse.
+    ui->messageList->setResizeMode(QListView::Adjust);
+    widget->setMinimumHeight(nameLabel->sizeHint().height()
+                             + textLabel->sizeHint().height() + 16);
+    const int rowH = widget->minimumHeight() + 4;
+    item->setSizeHint(QSize(ui->messageList->viewport()->width(), rowH));
+    ui->messageList->addItem(item);
+    ui->messageList->setItemWidget(item, widget);
+    ui->messageList->scrollToBottom();
 }
 
 QString MainWindow::localLanIp()
