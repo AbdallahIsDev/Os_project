@@ -246,7 +246,8 @@ void MainWindow::appendMessage(const QString& sender, const QString& text, bool 
                                   : "color: #f3f4f6; background: transparent;");
     layout->addWidget(nameLabel);
     layout->addWidget(textLabel);
-    item->setSizeHint(widget->sizeHint());
+    widget->adjustSize();
+    item->setSizeHint(QSize(ui->messageList->viewport()->width(), widget->height() + 8));
     ui->messageList->addItem(item);
     ui->messageList->setItemWidget(item, widget);
     ui->messageList->scrollToBottom();
