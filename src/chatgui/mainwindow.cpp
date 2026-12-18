@@ -247,7 +247,8 @@ void MainWindow::appendMessage(const QString& sender, const QString& text, bool 
     layout->addWidget(nameLabel);
     layout->addWidget(textLabel);
     widget->adjustSize();
-    item->setSizeHint(QSize(ui->messageList->viewport()->width(), widget->height() + 8));
+    const int bubbleH = nameLabel->height() + textLabel->height() + 20;
+    item->setSizeHint(QSize(ui->messageList->viewport()->width(), bubbleH));
     ui->messageList->addItem(item);
     ui->messageList->setItemWidget(item, widget);
     ui->messageList->scrollToBottom();
