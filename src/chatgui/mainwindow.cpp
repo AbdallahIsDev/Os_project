@@ -247,8 +247,9 @@ void MainWindow::appendMessage(const QString& sender, const QString& text, bool 
     layout->addWidget(nameLabel);
     layout->addWidget(textLabel);
     widget->adjustSize();
-    const int bubbleH = nameLabel->height() + textLabel->height() + 20;
-    item->setSizeHint(QSize(ui->messageList->viewport()->width(), bubbleH));
+    // Compact fixed row: name line + text line + padding. Text may wrap to
+    // a second line only for very long messages (acceptable for this scope).
+    item->setSizeHint(QSize(ui->messageList->viewport()->width(), 56));
     ui->messageList->addItem(item);
     ui->messageList->setItemWidget(item, widget);
     ui->messageList->scrollToBottom();
