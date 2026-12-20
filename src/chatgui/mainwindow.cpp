@@ -744,7 +744,7 @@ bool MainWindow::addFirewallRule(quint16 port, QString* error)
     SHELLEXECUTEINFOW sei{};
     sei.cbSize = sizeof(sei);
     sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
-    sei.hwnd = reinterpret_cast<HWND>(winId());
+    sei.hwnd = nullptr; // the UAC prompt is shown by Windows, no owner window needed
     sei.lpVerb = L"runas";
     sei.lpFile = L"netsh.exe";
     sei.lpParameters = params.c_str();
