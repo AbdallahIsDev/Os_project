@@ -13,6 +13,7 @@ private:
     SOCKET clientSocket;
     std::string buffer;
     bool winsockInitialized;
+    std::string lastError;
 
 public:
 
@@ -24,13 +25,18 @@ public:
     Client(const Client&) = delete;
     Client& operator=(const Client&) = delete;
 
-    bool connectToServer(const std::string& ip, int port);
+    // timeoutMs bounds the TCP handshake so an unreachable or firewalled
+    // server fails quickly instead of blocking for the Windows default (~21 s).
+    bool connectToServer(const std::string& ip, int port, int timeoutMs = 5000);
 
     bool sendText(const std::string& line);
 
     bool receiveLine(std::string& out);
 
     void disconnect();
+
+    // Human-readable reason for the last failed connectToServer() call.
+    const std::string& lastErrorText() const;
 };
 
 #endif

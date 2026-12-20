@@ -48,7 +48,13 @@ add_executable(socket_client_test tests/socket_client_test.cpp)
 target_link_libraries(socket_client_test PRIVATE socket_client)
 # Dynamic link is fine here (the test harness sets PATH to the MinGW bin).
 
+add_executable(socket_timeout_test tests/socket_timeout_test.cpp)
+target_link_libraries(socket_timeout_test PRIVATE socket_client)
+add_test(NAME socket_timeout COMMAND socket_timeout_test)
+
 # Two-client socket proof (real server + client) is tests/run_socket_test.ps1.
+# Cross-interface proof (one client on 127.0.0.1, one on this PC's LAN IP) is
+# tests/run_lan_test.ps1.
 
 # Person 5 module: Qt GUI on top of the other four parts (optional build).
 find_package(Qt6 QUIET COMPONENTS Core Widgets Network)
@@ -65,7 +71,8 @@ if(Qt6_FOUND)
     target_include_directories(chatgui PRIVATE
         src/chatgui src/socket_client src/SharedMemory/src/shared_memory)
     target_link_libraries(chatgui PRIVATE
-        Qt::Core Qt::Widgets Qt::Network synchronization shared_memory socket_client)
+        Qt::Core Qt::Widgets Qt::Network synchronization shared_memory socket_client
+        iphlpapi ole32 oleaut32 uuid shell32)
 else()
     message(STATUS "Qt6 not found: skipping chatgui target (backend tests still build)")
 endif()

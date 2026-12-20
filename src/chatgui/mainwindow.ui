@@ -63,7 +63,7 @@
      </widget>
      <widget class="QLineEdit" name="ipInput">
       <property name="placeholderText">
-       <string>127.0.0.1</string>
+       <string>e.g. 192.168.1.20</string>
       </property>
       <property name="geometry">
        <rect>
@@ -282,6 +282,90 @@
       </property>
       <property name="text">
        <string/>
+      </property>
+     </widget>
+     <widget class="QComboBox" name="netRoleCombo">
+      <property name="geometry">
+       <rect>
+        <x>290</x>
+        <y>330</y>
+        <width>331</width>
+        <height>28</height>
+       </rect>
+      </property>
+      <item>
+       <property name="text">
+        <string>Choose: Host or Client</string>
+       </property>
+      </item>
+      <item>
+       <property name="text">
+        <string>Host (this PC runs the server)</string>
+       </property>
+      </item>
+      <item>
+       <property name="text">
+        <string>Client (join the Host PC)</string>
+       </property>
+      </item>
+     </widget>
+     <widget class="QLabel" name="hostInfoLabel">
+      <property name="geometry">
+       <rect>
+        <x>170</x>
+        <y>384</y>
+        <width>600</width>
+        <height>34</height>
+       </rect>
+      </property>
+      <property name="font">
+       <font>
+        <pointsize>13</pointsize>
+        <bold>true</bold>
+       </font>
+      </property>
+      <property name="text">
+       <string>This PC's IP: …</string>
+      </property>
+     </widget>
+     <widget class="QLabel" name="netHintLabel">
+      <property name="geometry">
+       <rect>
+        <x>170</x>
+        <y>486</y>
+        <width>460</width>
+        <height>38</height>
+       </rect>
+      </property>
+      <property name="font">
+       <font>
+        <pointsize>9</pointsize>
+       </font>
+      </property>
+      <property name="wordWrap">
+       <bool>true</bool>
+      </property>
+      <property name="text">
+       <string/>
+      </property>
+     </widget>
+     <widget class="QPushButton" name="firewallButton">
+      <property name="geometry">
+       <rect>
+        <x>640</x>
+        <y>488</y>
+        <width>170</width>
+        <height>32</height>
+       </rect>
+      </property>
+      <property name="font">
+       <font>
+        <pointsize>10</pointsize>
+        <bold>true</bold>
+       </font>
+      </property>
+      <property name="text">
+       <string>Allow in Firewall</string>
       </property>
      </widget>
     </widget>

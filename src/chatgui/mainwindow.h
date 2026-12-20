@@ -2,6 +2,7 @@
 #define MAINWINDOW_H
 
 #include <QMainWindow>
+#include <QStringList>
 #include <QThread>
 #include <memory>
 
@@ -9,6 +10,8 @@
 #include "SharedChat.h"
 #include "SharedMemory.h"
 #include "Synchronization.h"
+
+class QProcess;
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -44,13 +47,27 @@ private:
     QThread* receiverThread_ = nullptr;
     volatile bool stopReceiver_ = false;
 
-    // Network mode (Person 4)
+    // Network mode (Person 3 server + Person 4 client)
     std::unique_ptr<Client> client_;
+    QProcess* serverProcess_ = nullptr; // socket_server.exe started by the Host
+    QString serverLog_;                 // raw server output, for error messages
+    QString serverLineBuf_;             // partial line while parsing server output
+    int serverClients_ = 0;             // clients currently accepted by the server
+    bool hosting_ = false;              // true: Host role, false: Client role
+    QString hostIp_;                    // Host address shown in the header
+    int hostPort_ = 0;
 
     void startSharedMemory(const QString& role, const QString& name);
     void appendMessage(const QString& sender, const QString& text, bool mine);
-    void startNetwork(const QString& name, const QString& ip, int port);
+    bool startNetworkHost(const QString& name, int port);
+    bool startNetworkClient(const QString& name, const QString& ip, int port);
+    void startNetworkReceiver();
+    void updateNetworkFields();
+    void refreshHostInfo();
+    void updateHeaderStatus();
     void addLine(const QString& line);
-    static QString localLanIp();
+    static QStringList localLanIps();
+    static bool firewallAllowsTcpPort(quint16 port, const QString& exePath);
+    static bool addFirewallRule(quint16 port, QString* error);
 };
 #endif // MAINWINDOW_H

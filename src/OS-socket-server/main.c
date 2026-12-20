@@ -4,6 +4,10 @@
 
 int main(void)
 {
+    /* The GUI reads our log through a pipe; unbuffered output means
+       "Client connected." reaches it immediately instead of sitting in a buffer. */
+    setvbuf(stdout, NULL, _IONBF, 0);
+
     if (!server_start(5000))
         return 1;
 
